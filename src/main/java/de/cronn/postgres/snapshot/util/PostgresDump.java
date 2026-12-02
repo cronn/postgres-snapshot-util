@@ -19,21 +19,56 @@ import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.ThrowingFunction;
 
+/**
+ * Runs {@code pg_dump} in a temporary Docker container, so that no local PostgreSQL client tools
+ * are required. The container uses the same PostgreSQL version as the database server.
+ *
+ * {@snippet file="de/cronn/postgres/snapshot/util/JavadocExamplesTest.java" region="dumpToString"}
+ */
 public final class PostgresDump {
 
   private static final Logger log = LoggerFactory.getLogger(PostgresDump.class);
 
+  /** Encoding of the dump, passed to {@code pg_dump} and used to decode plain-text dumps. */
   public static final Charset ENCODING = StandardCharsets.UTF_8;
 
   private static final String CONTAINER_DUMP_FILE = "/tmp/pg_dump.data";
 
   private PostgresDump() {}
 
+  /**
+   * Dumps the database as plain-text SQL using {@code pg_dump} in a temporary container and returns
+   * it as a string. The whole dump is held in memory.
+   *
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param options additional {@code pg_dump} options
+   * @return the plain-text dump
+   * @throws RuntimeException if the dump fails or an I/O error occurs
+   */
   public static String dumpToString(
       String jdbcUrl, String username, String password, PostgresDumpOption... options) {
     return dumpToString(jdbcUrl, username, password, List.of(), options);
   }
 
+  /**
+   * Dumps the database as plain-text SQL using {@code pg_dump} in a temporary container and returns
+   * it as a string. Only the given {@code schemas} are dumped or excluded. The whole dump is held
+   * in memory.
+   *
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param schemas schemas to include or exclude, empty for all
+   * @param options additional {@code pg_dump} options
+   * @return the plain-text dump
+   * @throws RuntimeException if the dump fails or an I/O error occurs
+   */
   public static String dumpToString(
       String jdbcUrl,
       String username,
@@ -43,6 +78,27 @@ public final class PostgresDump {
     return dumpToString(jdbcUrl, username, password, schemas, List.of(), options);
   }
 
+  /**
+   * Dumps the database as plain-text SQL using {@code pg_dump} in a temporary container and returns
+   * it as a string. Only the given {@code schemas} are dumped or excluded. Table data matching
+   * {@code excludeTableDataPatterns} is omitted. The whole dump is held in memory.
+   *
+   * {@snippet
+   *  file="de/cronn/postgres/snapshot/util/JavadocExamplesTest.java" region="dumpToStringWithSchemas"
+   * }
+   *
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param schemas schemas to include or exclude, empty for all
+   * @param excludeTableDataPatterns patterns of tables whose data is left out while their
+   *     definition is kept, see {@code --exclude-table-data} of {@code pg_dump}
+   * @param options additional {@code pg_dump} options
+   * @return the plain-text dump
+   * @throws RuntimeException if the dump fails or an I/O error occurs
+   */
   public static String dumpToString(
       String jdbcUrl,
       String username,
@@ -58,6 +114,20 @@ public final class PostgresDump {
     }
   }
 
+  /**
+   * Dumps the database in the given format to a file using {@code pg_dump} in a temporary
+   * container.
+   *
+   * @param path file to write the dump to, an existing file is overwritten
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param format dump format
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump fails or an I/O error occurs
+   */
   public static void dumpToFile(
       Path path,
       String jdbcUrl,
@@ -68,6 +138,21 @@ public final class PostgresDump {
     dumpToFile(path, jdbcUrl, username, password, format, List.of(), options);
   }
 
+  /**
+   * Dumps the database in the given format to a file using {@code pg_dump} in a temporary
+   * container. Only the given {@code schemas} are dumped or excluded.
+   *
+   * @param path file to write the dump to, an existing file is overwritten
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param format dump format
+   * @param schemas schemas to include or exclude, empty for all
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump fails or an I/O error occurs
+   */
   public static void dumpToFile(
       Path path,
       String jdbcUrl,
@@ -79,6 +164,24 @@ public final class PostgresDump {
     dumpToFile(path, jdbcUrl, username, password, format, schemas, List.of(), options);
   }
 
+  /**
+   * Dumps the database in the given format to a file using {@code pg_dump} in a temporary
+   * container. Only the given {@code schemas} are dumped or excluded. Table data matching {@code
+   * excludeTableDataPatterns} is omitted.
+   *
+   * @param path file to write the dump to, an existing file is overwritten
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param format dump format
+   * @param schemas schemas to include or exclude, empty for all
+   * @param excludeTableDataPatterns patterns of tables whose data is left out while their
+   *     definition is kept, see {@code --exclude-table-data} of {@code pg_dump}
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump fails or an I/O error occurs
+   */
   public static void dumpToFile(
       Path path,
       String jdbcUrl,
@@ -103,6 +206,19 @@ public final class PostgresDump {
     }
   }
 
+  /**
+   * Dumps the database as plain-text SQL using {@code pg_dump} in a temporary container and writes
+   * it to a {@link Writer}.
+   *
+   * @param writer receives the plain-text dump decoded as {@link #ENCODING}; not closed
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump or connecting to the database fails
+   */
   public static void dump(
       Writer writer,
       String jdbcUrl,
@@ -112,6 +228,20 @@ public final class PostgresDump {
     dump(writer, jdbcUrl, username, password, List.of(), options);
   }
 
+  /**
+   * Dumps the database as plain-text SQL using {@code pg_dump} in a temporary container and writes
+   * it to a {@link Writer}. Only the given {@code schemas} are dumped or excluded.
+   *
+   * @param writer receives the plain-text dump decoded as {@link #ENCODING}; not closed
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param schemas schemas to include or exclude, empty for all
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump or connecting to the database fails
+   */
   public static void dump(
       Writer writer,
       String jdbcUrl,
@@ -122,6 +252,23 @@ public final class PostgresDump {
     dump(writer, jdbcUrl, username, password, schemas, List.of(), options);
   }
 
+  /**
+   * Dumps the database as plain-text SQL using {@code pg_dump} in a temporary container and writes
+   * it to a {@link Writer}. Only the given {@code schemas} are dumped or excluded. Table data
+   * matching {@code excludeTableDataPatterns} is omitted.
+   *
+   * @param writer receives the plain-text dump decoded as {@link #ENCODING}; not closed
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param schemas schemas to include or exclude, empty for all
+   * @param excludeTableDataPatterns patterns of tables whose data is left out while their
+   *     definition is kept, see {@code --exclude-table-data} of {@code pg_dump}
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump or connecting to the database fails
+   */
   public static void dump(
       Writer writer,
       String jdbcUrl,
@@ -145,6 +292,20 @@ public final class PostgresDump {
         options);
   }
 
+  /**
+   * Dumps the database in the given format using {@code pg_dump} in a temporary container and
+   * writes it to an {@link OutputStream}.
+   *
+   * @param outputStream receives the raw dump; not closed
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param format dump format
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump or connecting to the database fails
+   */
   public static void dump(
       OutputStream outputStream,
       String jdbcUrl,
@@ -155,6 +316,21 @@ public final class PostgresDump {
     dump(outputStream, jdbcUrl, username, password, format, List.of(), options);
   }
 
+  /**
+   * Dumps the database in the given format using {@code pg_dump} in a temporary container and
+   * writes it to an {@link OutputStream}. Only the given {@code schemas} are dumped or excluded.
+   *
+   * @param outputStream receives the raw dump; not closed
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param format dump format
+   * @param schemas schemas to include or exclude, empty for all
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump or connecting to the database fails
+   */
   public static void dump(
       OutputStream outputStream,
       String jdbcUrl,
@@ -166,6 +342,24 @@ public final class PostgresDump {
     dump(outputStream, jdbcUrl, username, password, format, schemas, List.of(), options);
   }
 
+  /**
+   * Dumps the database in the given format using {@code pg_dump} in a temporary container and
+   * writes it to an {@link OutputStream}. Only the given {@code schemas} are dumped or excluded.
+   * Table data matching {@code excludeTableDataPatterns} is omitted.
+   *
+   * @param outputStream receives the raw dump; not closed
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param format dump format
+   * @param schemas schemas to include or exclude, empty for all
+   * @param excludeTableDataPatterns patterns of tables whose data is left out while their
+   *     definition is kept, see {@code --exclude-table-data} of {@code pg_dump}
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the dump or connecting to the database fails
+   */
   public static void dump(
       OutputStream outputStream,
       String jdbcUrl,

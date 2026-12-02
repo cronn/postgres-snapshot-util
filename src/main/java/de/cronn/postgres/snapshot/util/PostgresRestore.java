@@ -10,6 +10,10 @@ import org.testcontainers.containers.output.Slf4jLogConsumer;
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.MountableFile;
 
+/**
+ * Runs {@code pg_restore} in a temporary Docker container, so that no local PostgreSQL client tools
+ * are required. The container uses the same PostgreSQL version as the database server.
+ */
 public final class PostgresRestore {
 
   private static final Logger log = LoggerFactory.getLogger(PostgresRestore.class);
@@ -18,6 +22,24 @@ public final class PostgresRestore {
 
   private PostgresRestore() {}
 
+  /**
+   * Restores a dump file into the database using {@code pg_restore} in a temporary container. The
+   * format is detected by {@code pg_restore}; plain-text dumps are not supported, execute them with
+   * {@code psql} instead.
+   *
+   * {@snippet
+   *  file="de/cronn/postgres/snapshot/util/JavadocExamplesTest.java" region="dumpAndRestore"}
+   *
+   * @param fileToRestore dump file to restore, in a format {@code pg_restore} accepts (not plain
+   *     text)
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the restore fails or connecting to the database fails
+   */
   public static void restoreFromFile(
       Path fileToRestore,
       String jdbcUrl,
@@ -27,6 +49,22 @@ public final class PostgresRestore {
     restoreFromFile(fileToRestore, jdbcUrl, username, password, List.of(), options);
   }
 
+  /**
+   * Restores a dump file into the database using {@code pg_restore} in a temporary container. Only
+   * the given {@code schemas} are restored or excluded. The format is detected by {@code
+   * pg_restore}; plain-text dumps are not supported, execute them with {@code psql} instead.
+   *
+   * @param fileToRestore dump file to restore, in a format {@code pg_restore} accepts (not plain
+   *     text)
+   * @param jdbcUrl JDBC URL of the database, starting with {@code jdbc:}. {@code localhost} is
+   *     reached from the container as {@code host.docker.internal}; a host matching a network alias
+   *     of a running Docker container is reached through that container's network
+   * @param username database user
+   * @param password password of the database user
+   * @param schemas schemas to include or exclude, empty for all
+   * @param options additional {@code pg_dump} options
+   * @throws RuntimeException if the restore fails or connecting to the database fails
+   */
   public static void restoreFromFile(
       Path fileToRestore,
       String jdbcUrl,

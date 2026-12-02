@@ -1,5 +1,6 @@
 package de.cronn.postgres.snapshot.util;
 
+/** Selected command-line options of {@code pg_dump}. */
 public enum PostgresDumpOption {
   /** clean (drop) database objects before recreating */
   CLEAN("--clean"),
@@ -47,6 +48,11 @@ public enum PostgresDumpOption {
     this.commandArgument = commandArgument;
   }
 
+  /**
+   * Returns the {@code pg_dump} command-line argument.
+   *
+   * @return the argument, including leading dashes
+   */
   public String getCommandArgument() {
     return commandArgument;
   }
