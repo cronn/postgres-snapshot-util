@@ -1,5 +1,6 @@
 package de.cronn.postgres.snapshot.util;
 
+/** Selected command-line options of {@code pg_restore}. */
 public enum PostgresRestoreOption {
   /** clean (drop) database objects before recreating */
   CLEAN("--clean"),
@@ -32,6 +33,11 @@ public enum PostgresRestoreOption {
     this.commandArgument = commandArgument;
   }
 
+  /**
+   * Returns the {@code pg_restore} command-line argument.
+   *
+   * @return the argument, including leading dashes
+   */
   public String getCommandArgument() {
     return commandArgument;
   }
